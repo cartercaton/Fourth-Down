@@ -1,0 +1,5 @@
+model,cv_log_loss,cv_std,best_params
+Logistic regression,0.6379610142835549,0.015173354891231948,{'logisticregression__C': np.float64(0.004641588833612777)}
+Random forest,0.6393380039945356,0.013854142375125571,"{'min_samples_leaf': 10, 'max_features': 'sqrt', 'max_depth': 4}"
+XGBoost,0.6402312636375427,0.014964848072913746,"{'subsample': 0.85, 'n_estimators': 200, 'min_child_weight': 5, 'max_depth': 2, 'learning_rate': 0.02, 'colsample_bytree': 0.5}"
+Elo-only baseline,0.6438703670358555,0.011100998926692337,—

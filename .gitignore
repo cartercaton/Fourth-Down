@@ -1,0 +1,15 @@
+# Raw nflverse download cache (~430 MB) – never commit
+nfl_cache/
+notebooks/nfl_cache/
+
+# Secrets
+.streamlit/secrets.toml
+.env
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.DS_Store
