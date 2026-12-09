@@ -1,3 +1,6 @@
+import ast
+import re
+
 import altair as alt
 import numpy as np
 import pandas as pd
@@ -39,14 +42,103 @@ with b:
     )
 
 # ---------- Step 2: model selection ----------
-st.markdown("### 2 · Model selection (walk-forward cross-validation)")
-st.dataframe(cv.rename(columns={"cv_log_loss": "CV log loss", "cv_std": "Std across folds", "best_params": "Tuned hyperparameters"})
-             .round(4), hide_index=True, width="stretch")
-st.markdown(
-    f"**{BEST}** had the lowest validation log loss and was selected. All tuned models beat the Elo-only baseline, "
-    "but differences among them are smaller than the fold-to-fold noise. Tuning pushed the tree models toward their "
-    "*simplest* settings (shallow trees, slow learning). NFL outcomes are noisy, so simple models generalize best."
-)
+st.markdown("### 2 · How we picked the model")
+st.markdown("We didn't pick a model by gut feel. Every candidate went through the same four steps:")
+
+steps = [
+    ("① Line up candidates",
+     "Three model types that work differently: **logistic regression** (a simple weighted formula), "
+     "**random forest** (many decision trees voting), and **XGBoost** (trees that correct each other's mistakes). "
+     "Plus an **Elo-only baseline** each model has to beat."),
+    ("② Tune each one",
+     "Each model has settings (hyperparameters) that control how complex it is. We tried many combinations "
+     "(13 for logistic regression, 20 for random forest, 30 for XGBoost) and kept each model's best."),
+    ("③ Score them the same way",
+     "Every model was trained on past seasons and tested on the next one (2019 to 2023, five tests). "
+     "The scorecard is **log loss**: how far the predicted probabilities were from what actually happened. **Lower is better.**"),
+    ("④ Pick, then confirm",
+     "We chose the model with the **best (lowest) average score**. Only then did we test it on 2024–26 games "
+     "it had never seen, to confirm it holds up."),
+]
+cols = st.columns(4)
+for col, (title, body) in zip(cols, steps):
+    with col:
+        with st.container(border=True):
+            st.markdown(f"**{title}**")
+            st.caption(body)
+
+# --- results chart
+cvp = cv.copy()
+cvp["lo"], cvp["hi"] = cvp.cv_log_loss - cvp.cv_std, cvp.cv_log_loss + cvp.cv_std
+cvp["Role"] = np.where(cvp.model == BEST, "Selected", np.where(cvp.model.str.contains("baseline"), "Baseline", "Candidate"))
+chart_col, text_col = st.columns([3, 2])
+with chart_col:
+    base = alt.Chart(cvp).encode(y=alt.Y("model:N", sort=alt.EncodingSortField("cv_log_loss", order="ascending"), title=None))
+    pts = base.mark_point(filled=True, size=160).encode(
+        x=alt.X("cv_log_loss:Q", title="Average log loss across 2019–2023 (lower = better)", scale=alt.Scale(zero=False)),
+        color=alt.Color("Role:N", scale=alt.Scale(domain=["Selected", "Candidate", "Baseline"],
+                                                  range=["#a3e635", "#60a5fa", "#94a3b8"]),
+                        legend=alt.Legend(orient="bottom", title=None)),
+        tooltip=["model", alt.Tooltip("cv_log_loss", title="Avg log loss", format=".4f"),
+                 alt.Tooltip("cv_std", title="Season-to-season spread", format=".4f")])
+    bars = base.mark_rule(strokeWidth=2, opacity=0.5).encode(x="lo:Q", x2="hi:Q", color=alt.Color("Role:N", legend=None))
+    st.altair_chart((bars + pts).properties(height=220), width="stretch")
+    st.caption("Dots show each model's average score. Lines show how much it moved from season to season.")
+
+
+def plain_settings(model, raw):
+    try:
+        d = ast.literal_eval(re.sub(r"np\.float64\(([^)]+)\)", r"\1", str(raw)))
+    except Exception:
+        return "—"
+    if model.startswith("Logistic"):
+        c = d.get("logisticregression__C")
+        return f"C = {c:.1g} (strong regularization): keeps the formula simple"
+    if model.startswith("Random"):
+        return f"Shallow trees ({d.get('max_depth')} levels), at least {d.get('min_samples_leaf')} games per leaf"
+    if model.startswith("XGBoost"):
+        return f"{d.get('n_estimators')} tiny trees (depth {d.get('max_depth')}), slow learning rate ({d.get('learning_rate')})"
+    return "—"
+
+
+with text_col:
+    ranked = cv[~cv.model.str.contains("baseline")].sort_values("cv_log_loss")
+    best_ll, second = ranked.cv_log_loss.iloc[0], ranked.cv_log_loss.iloc[1]
+    base_ll = cv.loc[cv.model.str.contains("baseline"), "cv_log_loss"].iloc[0]
+    spread = cv.cv_std.mean()
+    st.markdown(
+        f"""
+**What the results say**
+- **All three models beat the Elo-only baseline** ({base_ll:.3f}), so the extra features (efficiency, turnovers, rest, QB changes) add real value.
+- **{BEST} scored best ({best_ll:.3f}).** But the three models finished within **{(ranked.cv_log_loss.max() - best_ll):.3f}** of each other, much smaller than the normal season-to-season swing (about {spread:.3f}). **They're effectively tied.**
+- **In a tie, we take the simpler model.** {BEST} is easier to explain (each factor gets one clear weight), gives well-calibrated probabilities, and is less likely to overfit.
+"""
+    )
+
+table = pd.DataFrame({
+    "Model": cv.model,
+    "Avg log loss (lower = better)": cv.cv_log_loss.map("{:.4f}".format),
+    "Settings tuning chose (in plain English)": [plain_settings(m, p) if "baseline" not in m else "No tuning: uses only the Elo rating"
+                                                for m, p in zip(cv.model, cv.best_params)],
+    "Result": np.where(cv.model == BEST, "✅ Selected",
+                       np.where(cv.model.str.contains("baseline"), "Benchmark to beat", "Close, but not better")),
+}).sort_values("Avg log loss (lower = better)")
+st.dataframe(table, hide_index=True, width="stretch", column_config={
+    "Settings tuning chose (in plain English)": st.column_config.TextColumn(width="large")})
+
+st.success(
+    f"**Bottom line:** we chose **{BEST}** because it had the best validation score *and* it's the simplest and most "
+    "explainable option. Tuning even pushed the complex models toward simple settings (shallow trees, slow learning), "
+    "because NFL games are noisy and complicated models just memorize randomness. "
+    "We locked in this choice **before** looking at the 2024–26 test results below, so the final test is a fair check.",
+    icon="🏁")
+with st.expander("Why not switch to XGBoost? It scored slightly better on the test set."):
+    st.markdown(
+        "On 2024–26, XGBoost edged logistic regression by about 0.002 log loss, a difference within normal noise. "
+        "Switching models *after* seeing test results would be cherry-picking: we'd be tuning to the test set, and "
+        "its score would no longer be an honest estimate of future performance. The rule is: **choose with validation, "
+        "confirm with test, and don't go back.**"
+    )
 
 # ---------- Step 3: test results ----------
 st.markdown(f"### 3 · Final test on unseen seasons ({', '.join(map(str, bundle['test_seasons']))})")
