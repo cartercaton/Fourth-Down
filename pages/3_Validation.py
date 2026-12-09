@@ -50,10 +50,10 @@ st.markdown(
 
 # ---------- Step 3: test results ----------
 st.markdown(f"### 3 · Final test on unseen seasons ({', '.join(map(str, bundle['test_seasons']))})")
-rep = report.copy()
+rep = report.drop(columns=["brier"], errors="ignore").copy()
 rep["Highlight"] = np.where(rep.model == BEST, "Selected model",
                             np.where(rep.model.str.contains("market"), "Benchmark", ""))
-st.dataframe(rep.rename(columns={"model": "Model", "log_loss": "Log loss", "brier": "Brier", "auc": "AUC", "accuracy": "Accuracy"})
+st.dataframe(rep.rename(columns={"model": "Model", "log_loss": "Log loss", "auc": "AUC", "accuracy": "Accuracy"})
              .round(4), hide_index=True, width="stretch")
 m = report.set_index("model")
 st.markdown(
@@ -84,7 +84,7 @@ with c2:
     st.markdown(
         "Games are grouped by predicted probability, then compared with how often the home team actually won. "
         "Points on the dashed line mean **a 70% prediction wins about 70% of the time**. Both the model and the market track "
-        "the line closely. The model is a bit noisier, which matches its slightly higher Brier score."
+        "the line closely. The model is a bit noisier than the market, which matches its slightly higher log loss."
     )
 
 # ---------- Step 5: importance ----------
