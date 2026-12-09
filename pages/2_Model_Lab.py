@@ -34,9 +34,8 @@ with st.expander("📖 Which model should I pick? And what do the metrics mean?"
 | **Random forest** | Averages many decision trees, each trained on random samples | Captures non-linear patterns; robust | Less interpretable; probabilities can be under-confident |
 | **XGBoost** | Builds trees one after another, each fixing the last one's errors | Often the strongest on tabular data | Overfits easily; needs careful tuning |
 
-**Metrics** (lower is better for the first two):
-- **Log loss** heavily penalizes *confident wrong* predictions. It's the main metric because the app sells probabilities.
-- **Brier score** is the mean squared error of the probability. 0.25 = a coin flip.
+**Metrics:**
+- **Log loss** (lower is better) heavily penalizes *confident wrong* predictions. It's the main metric because the app sells probabilities.
 - **AUC** measures how well the model ranks winners above losers (0.5 = random, 1 = perfect).
 - **Accuracy** is the percentage of games where the >50% side won. It's easy to read but ignores confidence.
 """
@@ -110,8 +109,8 @@ with tab1:
     if "cv" in st.session_state:
         folds, base, mt = st.session_state["cv"]
         mean, bmean = folds.mean(numeric_only=True), base.mean(numeric_only=True)
-        k = st.columns(4)
-        for col, m, better_low in zip(k, ["Log loss", "Brier", "AUC", "Accuracy"], [True, True, False, False]):
+        k = st.columns(3)
+        for col, m, better_low in zip(k, ["Log loss", "AUC", "Accuracy"], [True, False, False]):
             diff = mean[m] - bmean[m]
             col.metric(m, f"{mean[m]:.4f}" if m != "Accuracy" else f"{mean[m]:.1%}",
                        f"{diff:+.4f} vs Elo baseline" if m != "Accuracy" else f"{diff:+.1%} vs Elo baseline",

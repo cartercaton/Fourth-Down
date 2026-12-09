@@ -5,7 +5,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
-from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_score
+from sklearn.metrics import accuracy_score, log_loss, roc_auc_score
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
@@ -61,7 +61,6 @@ def load_bundle():
 def score(y, p):
     p = np.clip(p, 1e-6, 1 - 1e-6)
     return {"Log loss": log_loss(y, p, labels=[0, 1]),
-            "Brier": brier_score_loss(y, p),
             "AUC": roc_auc_score(y, p) if len(np.unique(y)) > 1 else np.nan,
             "Accuracy": accuracy_score(y, (p >= 0.5).astype(int))}
 

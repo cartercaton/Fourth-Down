@@ -47,7 +47,7 @@ def build_context():
         f"Test seasons: {bundle['test_seasons']}. Features: {', '.join(bundle['features'])}.",
         "Walk-forward CV results:\n" + load_csv("cv_results.csv").to_string(index=False),
         "Training start-year experiment:\n" + load_csv("start_year_results.csv").to_string(index=False),
-        "Test-set results (incl. betting market benchmark):\n" + load_csv("model_report.csv").to_string(index=False),
+        "Test-set results (incl. betting market benchmark):\n" + load_csv("model_report.csv").drop(columns=["brier"], errors="ignore").to_string(index=False),
         "Permutation importance:\n" + load_csv("permutation_importance.csv").to_string(index=False),
         "Edge backtest ($100 bets when model beats market by min_edge):\n" + load_csv("backtest.csv").to_string(index=False),
         "This week's slate (probabilities are for the HOME team):\n" + week[
