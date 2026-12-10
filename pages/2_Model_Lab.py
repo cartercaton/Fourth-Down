@@ -21,7 +21,7 @@ dev = games[~games.season.isin(TEST_SEASONS)]
 test = games[games.season.isin(TEST_SEASONS)]
 
 st.info(
-    "**How it works:** pick a model in the sidebar, then click **Test this model**. It trains on past seasons and predicts "
+    "**How it works:** pick a model in the sidebar, then click **Try this model**. It trains on past seasons and predicts "
     "the next one, five times (2019–2023), just like real use. Your model has to beat the **baseline**, "
     "which only knows each team's overall strength (Elo).", icon="💡")
 
@@ -92,12 +92,12 @@ if not features or not val_seasons:
     st.stop()
 
 baseline_factory = lambda: make_pipeline(StandardScaler(), LogisticRegression())
-tab1, tab2, tab3 = st.tabs(["① Test it", "② Tune a setting", "③ Final exam"])
+tab1, tab2, tab3 = st.tabs(["① Try it", "② Tune a setting", "③ Test model"])
 
 # ---------------- Tab 1 ----------------
 with tab1:
     st.markdown(f"**{model_type}** with {len(features)} stats, trained from {start_year}.")
-    if st.button("▶ Test this model", type="primary"):
+    if st.button("▶ Try this model", type="primary"):
         with st.spinner("Training one model per season…"):
             folds, _ = walk_forward_cv(make_model(model_type, params), dev, features, sorted(val_seasons), start_year)
             base, _ = walk_forward_cv(baseline_factory, dev, ["elo_diff"], sorted(val_seasons), start_year)
@@ -163,13 +163,14 @@ with tab2:
             tooltip=[pn, alt.Tooltip("Log loss", format=".3f")])
         rule = alt.Chart(pd.DataFrame({pn: [best_v]})).mark_rule(strokeDash=[4, 4], color="gray").encode(x=f"{pn}:Q")
         st.altair_chart((line + rule), width="stretch", height=280)
-        st.success(f"**Best value for {lab}: {best_v}.** Set it in the sidebar, then click **Test this model** again.")
+        st.success(f"**Best value for {lab}: {best_v}.** Set it in the sidebar, then click **Try this model** again.")
 
 # ---------------- Tab 3 ----------------
 with tab3:
-    st.markdown(f"The **final exam** uses {', '.join(map(str, TEST_SEASONS))} games that were never used for tuning. "
-                "**Only take it once you're done tuning.** Retaking it until the score looks good is cheating.")
-    if st.button("▶ Take the final exam"):
+    st.markdown(f"**Test model** uses {', '.join(map(str, TEST_SEASONS))} games we set aside and never used for tuning. "
+                "**Run it once, after you're done tuning.** Re-running it until the score looks good would make it "
+                "an unfair check.")
+    if st.button("▶ Test model"):
         tr = dev[dev.season >= start_year]
         mdl = make_model(model_type, params)().fit(tr[features], tr["home_win"])
         t = test.dropna(subset=["market_prob"])
