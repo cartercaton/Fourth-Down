@@ -103,20 +103,17 @@ def prob_bar(label, away, home, p_home):
 
 # ---------------------------------------------------------------- page
 st.title(f"🗓️ This Week: {int(week.season.iloc[0])} Week {int(week.week.iloc[0])}")
-st.markdown("For every game: **who the model picks**, **who the betting market favors**, whether they agree, "
-            "and **why** the model leans the way it does.")
-
-with st.expander("📘 How to read this page", expanded=True):
+st.info("**How to read it:** for each game, see who **🤖 our model** picks and who the **💵 betting odds** favor. "
+        "**✅ Agree** = trust it. **🔎 Check the news** = they disagree a lot, so the odds probably know something "
+        "(like an injury) that the model doesn't.", icon="💡")
+with st.expander("📘 More on reading this page"):
     st.markdown(
         """
-- **Win %** is each team's chance of winning. The bars always show the **away team on the left (gray)** and the **home team on the right (green)**.
-- **🤖 Model** is our machine-learning model, which uses team strength, efficiency, rest, and QB changes.
-- **💵 Market** is what the betting odds imply, with the sportsbook's built-in cut removed. It reflects injury news and expert money, so it's a tough benchmark.
-- **Gap** is how far apart the model and market are, in percentage points.
-  - ✅ **Under 5 points:** they agree.
-  - ⚖️ **5–10 points:** mild disagreement.
-  - 🔎 **10+ points:** check the news. In our 2024–26 backtest, betting on these big gaps **lost money**, because the market usually had information the model didn't.
-- **Confidence:** 50–55% is a *toss-up*, 55–65% a *slight favorite*, 65–75% a *solid favorite*, and 75%+ a *heavy favorite*.
+- **Win %** is each team's chance of winning. Bars show the **away team on the left (gray)** and the **home team on the right (green)**.
+- **Betting odds** are converted to win % with the sportsbook's built-in cut removed.
+- **Gap** = how far apart the model and odds are, in percentage points: under 5 = ✅ agree, 5–10 = ⚖️ mild disagreement, 10+ = 🔎 check the news.
+- In our 2024–26 backtest, betting on big gaps **lost money**, which is why the app doesn't call them picks.
+- **Confidence:** 50–55% *toss-up*, 55–65% *slight favorite*, 65–75% *solid favorite*, 75%+ *heavy favorite*.
 """
     )
 
@@ -215,7 +212,7 @@ st.altair_chart(alt.Chart(dd).mark_bar().encode(
             axis=alt.Axis(labelLimit=420)),
     color=alt.Color("Helps:N", scale=alt.Scale(domain=[g.away_team, g.home_team], range=["#64748b", "#a3e635"]),
                     legend=alt.Legend(orient="bottom", title="Helps")),
-    tooltip=["Factor", "Helps"]).properties(height=320), width="stretch")
+    tooltip=["Factor", "Helps"]), width="stretch", height=320)
 pick = g.home_team if g.model_prob >= 0.5 else g.away_team
 st.markdown(f"**Bottom line:** adding up all the factors, the model gives **{pick} a "
             f"{max(g.model_prob, 1 - g.model_prob):.0%} chance** ({confidence_word(g.model_prob)}). "
