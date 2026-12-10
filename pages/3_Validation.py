@@ -7,210 +7,164 @@ import pandas as pd
 import streamlit as st
 from sklearn.calibration import calibration_curve
 
-from utils import load_bundle, load_csv, sidebar_footer
+from utils import DATA_DICTIONARY, FEATURE_GROUPS, load_bundle, load_csv, sidebar_footer
 
 st.set_page_config(page_title="Validation · Fourth Down", page_icon="✅", layout="wide")
-st.title("✅ Validation: how good is the model, really?")
-st.markdown(
-    "These results come from the full tuning workflow in the project notebook "
-    "(`notebooks/Fourth_Down_ML_Workflow.ipynb`). Models were **tuned with walk-forward cross-validation**, then scored "
-    "**once** on seasons they never saw."
-)
+st.title("✅ Check the results")
 
 bundle = load_bundle()
 BEST = bundle["model_name"]
+LABELS = bundle["labels"]
 cv = load_csv("cv_results.csv")
 start = load_csv("start_year_results.csv")
 report = load_csv("model_report.csv")
+m = report.set_index("model")
 tp = load_csv("test_predictions.csv")
 imp = load_csv("permutation_importance.csv")
 bt = load_csv("backtest.csv")
+fi = load_csv("model_feature_importance.csv")
+TEST = ", ".join(map(str, bundle["test_seasons"]))
 
-# ---------- Step 1: training window ----------
-st.markdown("### 1 · How far back should we train?")
-a, b = st.columns([3, 2])
-with a:
-    st.altair_chart(alt.Chart(start).mark_line(point=True).encode(
-        x=alt.X("start_year:O", title="First training season"),
-        y=alt.Y("log_loss:Q", title="Validation log loss", scale=alt.Scale(zero=False)),
-        tooltip=["start_year", alt.Tooltip("log_loss", format=".4f")]), width="stretch")
-with b:
-    st.markdown(
-        f"We trained the same model with four different start years and scored each on identical validation seasons. "
-        f"**Starting in {bundle['start_year']} was best.** Later start years leave too few training games. "
-        "At this sample size, more data beats more-recent data."
-    )
+st.info(
+    f"**The takeaway:** on {TEST} games the model never saw, it picked the winner **{m.loc[BEST, 'accuracy']:.0%}** of the time. "
+    f"That beats always picking the home team (**{m.loc['Home-team prior', 'accuracy']:.0%}**), "
+    f"but trails the betting odds (**{m.loc['Betting market (closing)', 'accuracy']:.0%}**), which know about injuries and news.",
+    icon="💡")
+c1, c2, c3 = st.columns(3)
+c1.metric("Always pick the home team", f"{m.loc['Home-team prior', 'accuracy']:.0%}")
+c2.metric(f"Our model ({BEST.lower()})", f"{m.loc[BEST, 'accuracy']:.0%}")
+c3.metric("Betting odds", f"{m.loc['Betting market (closing)', 'accuracy']:.0%}")
+st.caption(f"Share of games where the favorite actually won · test seasons {TEST}")
 
-# ---------- Step 2: model selection ----------
-st.markdown("### 2 · How we picked the model")
-st.markdown("We didn't pick a model by gut feel. Every candidate went through the same four steps:")
-
+# ---------- 1: model selection ----------
+st.markdown("### 1 · How we picked the model")
 steps = [
-    ("① Line up candidates",
-     "Three model types that work differently: **logistic regression** (a simple weighted formula), "
-     "**random forest** (many decision trees voting), and **XGBoost** (trees that correct each other's mistakes). "
-     "Plus an **Elo-only baseline** each model has to beat."),
-    ("② Tune each one",
-     "Each model has settings (hyperparameters) that control how complex it is. We tried many combinations "
-     "(13 for logistic regression, 20 for random forest, 30 for XGBoost) and kept each model's best."),
-    ("③ Score them the same way",
-     "Every model was trained on past seasons and tested on the next one (2019 to 2023, five tests). "
-     "The scorecard is **log loss**: how far the predicted probabilities were from what actually happened. **Lower is better.**"),
-    ("④ Pick, then confirm",
-     "We chose the model with the **best (lowest) average score**. Only then did we test it on 2024–26 games "
-     "it had never seen, to confirm it holds up."),
+    ("① Try 3 models", "A simple formula (logistic regression), a forest of decision trees, and XGBoost. "
+                       "Plus a bare-bones baseline that only knows team strength (Elo)."),
+    ("② Tune each one", "Try many settings for each model and keep the best version."),
+    ("③ Test fairly", "Train on past seasons, predict the next one. Repeat for 2019–2023."),
+    ("④ Pick, then confirm", "Choose the best score, then check it once on 2024–26 games it never saw."),
 ]
-cols = st.columns(4)
-for col, (title, body) in zip(cols, steps):
+for col, (title, body) in zip(st.columns(4), steps):
     with col:
         with st.container(border=True):
             st.markdown(f"**{title}**")
             st.caption(body)
 
-# --- results chart
 cvp = cv.copy()
-cvp["lo"], cvp["hi"] = cvp.cv_log_loss - cvp.cv_std, cvp.cv_log_loss + cvp.cv_std
-cvp["Role"] = np.where(cvp.model == BEST, "Selected", np.where(cvp.model.str.contains("baseline"), "Baseline", "Candidate"))
-chart_col, text_col = st.columns([3, 2])
-with chart_col:
-    base = alt.Chart(cvp).encode(y=alt.Y("model:N", sort=alt.EncodingSortField("cv_log_loss", order="ascending"), title=None))
-    pts = base.mark_point(filled=True, size=160).encode(
-        x=alt.X("cv_log_loss:Q", title="Average log loss across 2019–2023 (lower = better)", scale=alt.Scale(zero=False)),
-        color=alt.Color("Role:N", scale=alt.Scale(domain=["Selected", "Candidate", "Baseline"],
+cvp["Role"] = np.where(cvp.model == BEST, "Picked", np.where(cvp.model.str.contains("baseline"), "Baseline", "Close"))
+a, b = st.columns([3, 2])
+with a:
+    st.altair_chart(alt.Chart(cvp).mark_circle(size=320, opacity=1).encode(
+        x=alt.X("cv_log_loss:Q", title="Prediction error (log loss): further left = better", scale=alt.Scale(zero=False, padding=20), axis=alt.Axis(format=".3f", tickCount=4)),
+        y=alt.Y("model:N", sort=alt.EncodingSortField("cv_log_loss", order="ascending"), title=None,
+                axis=alt.Axis(labelLimit=200, labelOverlap=False)),
+        color=alt.Color("Role:N", scale=alt.Scale(domain=["Picked", "Close", "Baseline"],
                                                   range=["#a3e635", "#60a5fa", "#94a3b8"]),
                         legend=alt.Legend(orient="bottom", title=None)),
-        tooltip=["model", alt.Tooltip("cv_log_loss", title="Avg log loss", format=".4f"),
-                 alt.Tooltip("cv_std", title="Season-to-season spread", format=".4f")])
-    bars = base.mark_rule(strokeWidth=2, opacity=0.5).encode(x="lo:Q", x2="hi:Q", color=alt.Color("Role:N", legend=None))
-    st.altair_chart((bars + pts).properties(height=220), width="stretch")
-    st.caption("Dots show each model's average score. Lines show how much it moved from season to season.")
+        tooltip=["model", alt.Tooltip("cv_log_loss", title="Log loss", format=".3f")]),
+        width="stretch", height=260)
+with b:
+    st.markdown(
+        f"- **All three models beat the baseline**, so the extra stats help.\n"
+        f"- **The three finished in a near tie.**\n"
+        f"- **So we picked the simplest one, {BEST.lower()}.** It's the easiest to explain and least likely to memorize noise.")
 
-
-def plain_settings(model, raw):
-    try:
-        d = ast.literal_eval(re.sub(r"np\.float64\(([^)]+)\)", r"\1", str(raw)))
-    except Exception:
+with st.expander("Details: settings, training window, and why we didn't switch models"):
+    def plain_settings(model, raw):
+        try:
+            d = ast.literal_eval(re.sub(r"np\.float64\(([^)]+)\)", r"\1", str(raw)))
+        except Exception:
+            return "No tuning: uses only the Elo rating"
+        if model.startswith("Logistic"):
+            return f"C = {d.get('logisticregression__C'):.1g} (strong regularization): keeps the formula simple"
+        if model.startswith("Random"):
+            return f"Shallow trees ({d.get('max_depth')} levels), at least {d.get('min_samples_leaf')} games per leaf"
+        if model.startswith("XGBoost"):
+            return f"{d.get('n_estimators')} tiny trees (depth {d.get('max_depth')}), slow learning rate ({d.get('learning_rate')})"
         return "—"
-    if model.startswith("Logistic"):
-        c = d.get("logisticregression__C")
-        return f"C = {c:.1g} (strong regularization): keeps the formula simple"
-    if model.startswith("Random"):
-        return f"Shallow trees ({d.get('max_depth')} levels), at least {d.get('min_samples_leaf')} games per leaf"
-    if model.startswith("XGBoost"):
-        return f"{d.get('n_estimators')} tiny trees (depth {d.get('max_depth')}), slow learning rate ({d.get('learning_rate')})"
-    return "—"
-
-
-with text_col:
-    ranked = cv[~cv.model.str.contains("baseline")].sort_values("cv_log_loss")
-    best_ll, second = ranked.cv_log_loss.iloc[0], ranked.cv_log_loss.iloc[1]
-    base_ll = cv.loc[cv.model.str.contains("baseline"), "cv_log_loss"].iloc[0]
-    spread = cv.cv_std.mean()
+    st.dataframe(pd.DataFrame({
+        "Model": cv.model,
+        "Log loss (lower = better)": cv.cv_log_loss.map("{:.4f}".format),
+        "Season-to-season spread": cv.cv_std.map("{:.4f}".format),
+        "Best settings found": [plain_settings(mm, p) for mm, p in zip(cv.model, cv.best_params)],
+    }).sort_values("Log loss (lower = better)"), hide_index=True, width="stretch")
     st.markdown(
-        f"""
-**What the results say**
-- **All three models beat the Elo-only baseline** ({base_ll:.3f}), so the extra features (efficiency, turnovers, rest, QB changes) add real value.
-- **{BEST} scored best ({best_ll:.3f}).** But the three models finished within **{(ranked.cv_log_loss.max() - best_ll):.3f}** of each other, much smaller than the normal season-to-season swing (about {spread:.3f}). **They're effectively tied.**
-- **In a tie, we take the simpler model.** {BEST} is easier to explain (each factor gets one clear weight), gives well-calibrated probabilities, and is less likely to overfit.
-"""
-    )
+        f"- The three models are within **{cv[~cv.model.str.contains('baseline')].cv_log_loss.agg(np.ptp):.3f}** of each other, "
+        f"smaller than the normal season-to-season swing (about **{cv.cv_std.mean():.3f}**). That's why we call it a tie.\n"
+        f"- **Training window:** we tested starting in {', '.join(map(str, start.start_year))}. "
+        f"Starting in **{bundle['start_year']}** was best, because more data beat more-recent data.\n"
+        "- **Why not switch to XGBoost after the test?** It edged ahead on the test seasons by a tiny margin. "
+        "Switching after seeing test results would be cherry-picking. Choose with validation, confirm with the test, don't go back.")
 
-table = pd.DataFrame({
-    "Model": cv.model,
-    "Avg log loss (lower = better)": cv.cv_log_loss.map("{:.4f}".format),
-    "Settings tuning chose (in plain English)": [plain_settings(m, p) if "baseline" not in m else "No tuning: uses only the Elo rating"
-                                                for m, p in zip(cv.model, cv.best_params)],
-    "Result": np.where(cv.model == BEST, "✅ Selected",
-                       np.where(cv.model.str.contains("baseline"), "Benchmark to beat", "Close, but not better")),
-}).sort_values("Avg log loss (lower = better)")
-st.dataframe(table, hide_index=True, width="stretch", column_config={
-    "Settings tuning chose (in plain English)": st.column_config.TextColumn(width="large")})
+# ---------- 2: what drives predictions ----------
+st.markdown("### 2 · What the model pays attention to")
+imp["label"] = imp.feature.map(lambda f: LABELS.get(f, f))
+top = imp.sort_values("importance", ascending=False).head(6)
+a, b = st.columns([3, 2])
+with a:
+    st.altair_chart(alt.Chart(top).mark_bar(color="#a3e635").encode(
+        x=alt.X("importance:Q", title="How much worse predictions get without it", axis=alt.Axis(labels=False, ticks=False)),
+        y=alt.Y("label:N", sort="-x", title=None, axis=alt.Axis(labelLimit=300)),
+        tooltip=["label"]), width="stretch", height=220)
+with b:
+    st.markdown("**Overall team strength (Elo) matters most,** followed by recent offense and scoring margin.\n\n"
+                "**All three models agree on the same top five.** Weather, venue, and division games barely matter.")
 
-st.success(
-    f"**Bottom line:** we chose **{BEST}** because it had the best validation score *and* it's the simplest and most "
-    "explainable option. Tuning even pushed the complex models toward simple settings (shallow trees, slow learning), "
-    "because NFL games are noisy and complicated models just memorize randomness. "
-    "We locked in this choice **before** looking at the 2024–26 test results below, so the final test is a fair check.",
-    icon="🏁")
-with st.expander("Why not switch to XGBoost? It scored slightly better on the test set."):
-    st.markdown(
-        "On 2024–26, XGBoost edged logistic regression by about 0.002 log loss, a difference within normal noise. "
-        "Switching models *after* seeing test results would be cherry-picking: we'd be tuning to the test set, and "
-        "its score would no longer be an honest estimate of future performance. The rule is: **choose with validation, "
-        "confirm with test, and don't go back.**"
-    )
+with st.expander("Details: all 18 variables, ranked in each model"):
+    ranks = fi.pivot(index="feature", columns="model", values="rank")
+    group_of = {f: g for g, fs in FEATURE_GROUPS.items() for f in fs}
+    st.dataframe(pd.DataFrame({
+        "Variable": [LABELS.get(f, f) for f in ranks.index],
+        "Group": [group_of.get(f, "") for f in ranks.index],
+        "What it measures": [DATA_DICTIONARY.get(f, "") for f in ranks.index],
+        f"{BEST} rank": ranks[BEST].values,
+        **{f"{mm} rank": ranks[mm].values for mm in ranks.columns if mm != BEST},
+    }).sort_values(f"{BEST} rank"), hide_index=True, width="stretch", height=670,
+        column_config={"What it measures": st.column_config.TextColumn(width="large")})
+    st.caption("Rank 1 = the variable the model relies on most. Measured by shuffling one variable at a time "
+               "on the test games and seeing how much worse the predictions get.")
 
-# ---------- Step 3: test results ----------
-st.markdown(f"### 3 · Final test on unseen seasons ({', '.join(map(str, bundle['test_seasons']))})")
-rep = report.drop(columns=["brier"], errors="ignore").copy()
-rep["Highlight"] = np.where(rep.model == BEST, "Selected model",
-                            np.where(rep.model.str.contains("market"), "Benchmark", ""))
-st.dataframe(rep.rename(columns={"model": "Model", "log_loss": "Log loss", "auc": "AUC", "accuracy": "Accuracy"})
-             .round(4), hide_index=True, width="stretch")
-m = report.set_index("model")
-st.markdown(
-    f"- The selected model scores **{m.loc[BEST, 'accuracy']:.1%} accuracy** and **{m.loc[BEST, 'log_loss']:.3f} log loss** on new games, "
-    f"close to its cross-validation score, so it **isn't overfit**.\n"
-    f"- It clearly beats always picking the home team ({m.loc['Home-team prior', 'accuracy']:.1%}) and the Elo baseline.\n"
-    f"- **The betting market is sharper** ({m.loc['Betting market (closing)', 'accuracy']:.1%} accuracy, "
-    f"{m.loc['Betting market (closing)', 'log_loss']:.3f} log loss). Closing lines include injuries, weather forecasts, and news."
-)
-
-# ---------- Step 4: calibration ----------
-st.markdown("### 4 · Calibration: can you trust the percentages?")
-c1, c2 = st.columns([3, 2])
+# ---------- 3: calibration ----------
+st.markdown("### 3 · Can you trust the percentages?")
 t = tp.dropna(subset=["market_prob"])
 rows = []
-for name, col in [(BEST, BEST), ("Betting market", "market_prob")]:
+for name, col in [("Our model", BEST), ("Betting odds", "market_prob")]:
     fr, mp = calibration_curve(t.home_win, t[col], n_bins=8, strategy="quantile")
     rows += [{"Source": name, "Predicted": x, "Actual": y} for x, y in zip(mp, fr)]
 cal = pd.DataFrame(rows)
-with c1:
+a, b = st.columns([3, 2])
+with a:
     diag = alt.Chart(pd.DataFrame({"x": [0.15, 0.9], "y": [0.15, 0.9]})).mark_line(strokeDash=[4, 4], color="gray").encode(x="x", y="y")
     pts = alt.Chart(cal).mark_line(point=True).encode(
-        x=alt.X("Predicted:Q", title="Predicted home win probability", axis=alt.Axis(format="%")),
-        y=alt.Y("Actual:Q", title="Actual home win rate", axis=alt.Axis(format="%")),
-        color="Source:N", tooltip=["Source", alt.Tooltip("Predicted", format=".1%"), alt.Tooltip("Actual", format=".1%")])
-    st.altair_chart(diag + pts, width="stretch")
-with c2:
-    st.markdown(
-        "Games are grouped by predicted probability, then compared with how often the home team actually won. "
-        "Points on the dashed line mean **a 70% prediction wins about 70% of the time**. Both the model and the market track "
-        "the line closely. The model is a bit noisier than the market, which matches its slightly higher log loss."
-    )
+        x=alt.X("Predicted:Q", title="What the model said (home win %)", axis=alt.Axis(format="%")),
+        y=alt.Y("Actual:Q", title="What actually happened", axis=alt.Axis(format="%")),
+        color=alt.Color("Source:N", scale=alt.Scale(range=["#94a3b8", "#a3e635"]), legend=alt.Legend(orient="bottom", title=None)),
+        tooltip=["Source", alt.Tooltip("Predicted", format=".0%"), alt.Tooltip("Actual", format=".0%")])
+    st.altair_chart((diag + pts), width="stretch", height=300)
+with b:
+    st.markdown("**Yes.** When the model says a team has a **70%** chance, that team wins about **70%** of the time.\n\n"
+                "Points close to the dashed line mean the percentages are honest.")
 
-# ---------- Step 5: importance ----------
-st.markdown("### 5 · What drives the predictions?")
-i1, i2 = st.columns([3, 2])
-with i1:
-    imp["label"] = imp.feature.map(lambda f: bundle["labels"].get(f, f))
-    st.altair_chart(alt.Chart(imp).mark_bar().encode(
-        x=alt.X("importance:Q", title="Increase in log loss when the feature is shuffled"),
-        y=alt.Y("label:N", sort="-x", title=None),
-        tooltip=["feature", alt.Tooltip("importance", format=".4f")]), width="stretch")
-with i2:
-    st.markdown(
-        "**Permutation importance:** scramble one feature on the test set and see how much worse predictions get. "
-        "**Elo rating** dominates, followed by **offensive success rate** and **recent point differential**. "
-        "Weather, dome, and division features add almost nothing; a leaner model could drop them."
-    )
-    lr = bundle["explainer"].named_steps["logisticregression"]
-    coef = pd.DataFrame({"Feature": bundle["features"], "Coefficient (per 1 SD)": lr.coef_[0]}) \
-        .sort_values("Coefficient (per 1 SD)", key=abs, ascending=False).head(8)
-    st.dataframe(coef.round(3), hide_index=True, width="stretch")
-    st.caption("Positive coefficients push toward a home win; negative toward an away win.")
+# ---------- 4: decision ----------
+st.markdown("### 4 · Should you bet when the model disagrees with the odds?")
+b2 = bt.copy()
+b2["Gap"] = ["Any"] + [f"{x.rstrip('%')}+ pts" for x in b2.min_edge.iloc[1:]]
+a, b = st.columns([3, 2])
+with a:
+    st.altair_chart(alt.Chart(b2).mark_bar(color="#f87171").encode(
+        x=alt.X("Gap:N", sort=None, title="Bet only when the model and odds differ by…", axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("ROI:Q", title="Return on $100 bets", axis=alt.Axis(format="%")),
+        tooltip=["Gap", alt.Tooltip("ROI", format=".1%"), alt.Tooltip("bets", title="Bets")]), width="stretch", height=260)
+with b:
+    st.error("**No. Every strategy lost money, and bigger disagreements lost more.** A big gap usually means the "
+             "odds know something the model can't see, like an injury.", icon="📉")
+    st.markdown("That's why the **This Week** page flags big gaps as **\"check the news\"** instead of picks.")
 
-# ---------- Step 6: decision ----------
-st.markdown("### 6 · Decision test: should you bet the model's edges?")
-d1, d2 = st.columns([3, 2])
-with d1:
-    st.dataframe(bt.rename(columns={"min_edge": "Min. edge vs market", "bets": "Bets", "win_rate": "Win rate",
-                                    "profit_$": "Profit ($100/bet)", "ROI": "ROI"}).round(3),
-                 hide_index=True, width="stretch")
-with d2:
-    st.error(
-        "**No.** Betting every game where the model disagrees with the market loses money at every threshold, "
-        "and **larger disagreements lose more**. A big gap usually means the market is pricing in news the model can't see "
-        "(injuries, benchings, resting starters).", icon="📉")
-    st.markdown("**How the app uses this:** large gaps are flagged as **\"check the news\"** on the This Week page, not as picks.")
+with st.expander("Details: full test-set scores"):
+    st.dataframe(report.drop(columns=["brier"], errors="ignore").rename(columns={
+        "model": "Model", "log_loss": "Log loss (lower = better)", "auc": "AUC (higher = better)", "accuracy": "Accuracy"})
+        .round(3), hide_index=True, width="stretch")
+    st.caption("Log loss scores how close the percentages were to what happened. "
+               "AUC scores how well the model ranks likely winners above likely losers.")
 sidebar_footer()
