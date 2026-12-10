@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 from sklearn.calibration import calibration_curve
 
-from utils import load_bundle, load_csv, sidebar_footer
+from utils import DATA_DICTIONARY, FEATURE_GROUPS, load_bundle, load_csv, sidebar_footer
 
 st.set_page_config(page_title="Validation · Fourth Down", page_icon="✅", layout="wide")
 st.title("✅ Validation: how good is the model, really?")
@@ -125,6 +125,34 @@ table = pd.DataFrame({
 }).sort_values("Avg log loss (lower = better)")
 st.dataframe(table, hide_index=True, width="stretch", column_config={
     "Settings tuning chose (in plain English)": st.column_config.TextColumn(width="large")})
+
+st.markdown("#### What each model uses")
+st.markdown(
+    "**All three models use the same 18 variables**, every one known before kickoff. They differ in **how much they rely "
+    "on each one**. The ranks below come from shuffling one variable at a time on the 2024–26 test games and measuring "
+    "how much worse the predictions get (1 = the model relies on it most)."
+)
+fi = load_csv("model_feature_importance.csv")
+ranks = fi.pivot(index="feature", columns="model", values="rank")
+group_of = {f: g for g, fs in FEATURE_GROUPS.items() for f in fs}
+var_table = pd.DataFrame({
+    "Variable": [bundle["labels"].get(f, f) for f in ranks.index],
+    "Group": [group_of.get(f, "") for f in ranks.index],
+    "What it measures": [DATA_DICTIONARY.get(f, "") for f in ranks.index],
+    f"{BEST} rank": ranks[BEST].values,
+    **{f"{m} rank": ranks[m].values for m in ranks.columns if m != BEST},
+}).sort_values(f"{BEST} rank")
+st.dataframe(var_table, hide_index=True, width="stretch", height=670, column_config={
+    "What it measures": st.column_config.TextColumn(width="large")})
+top5 = {m: set(ranks[m].nsmallest(5).index) for m in ranks.columns}
+shared_top = set.intersection(*top5.values())
+st.markdown(
+    f"**All three models agree on what matters most.** Their top five overlap on "
+    f"{len(shared_top)} variables: {', '.join(bundle['labels'][f] for f in ranks.loc[list(shared_top), BEST].sort_values().index)}. "
+    "Team strength and recent offensive performance drive every model. Weather, neutral site, playoff, and division "
+    "flags rank near the bottom for all three. The main difference: the tree models lean more on turnover margin "
+    "(ranked 7th and 9th vs. 15th)."
+)
 
 st.success(
     f"**Bottom line:** we chose **{BEST}** because it had the best validation score *and* it's the simplest and most "
