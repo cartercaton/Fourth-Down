@@ -4,6 +4,30 @@
 
 Fourth Down is a Streamlit ML toolbox that guides a non-technical user through the full predictive-modeling workflow on real NFL data: **data exploration → model choice → hyperparameter tuning → walk-forward validation → interpretation → decision**. It then compares the model's win probabilities with the betting market's.
 
+**🔗 Live app:** https://fourth-down-nfl.streamlit.app
+**📁 Repo:** https://github.com/cartercaton/Fourth-Down
+
+## Sample dataset
+
+- **`data/sample_games.csv`** is a small sample of 32 games (2025 season, weeks 1–2) with the same 32 columns the model uses: teams, scores, closing moneylines, market probability, the 18 pre-game features, and the outcome (`home_win`).
+- **`data/nfl_games_features.csv`** is the full dataset the app runs on (about 5,300 games, 2007–present).
+- Column definitions are in the data dictionary on the **Data Explorer** page.
+
+The app loads its data automatically, so you don't need to upload anything.
+
+## How to test the app (about 5 minutes)
+
+1. **Open the live link.** If Streamlit shows "This app has gone to sleep," click **Yes, get this app back up** and wait about 30 seconds.
+2. **Home:** check the headline metrics (games analyzed, model accuracy, market accuracy).
+3. **1 · Data Explorer:** pick a stat from **Choose a stat** (for example, Elo difference) to see how it relates to winning.
+4. **2 · Model Lab:**
+   - **① Try it:** choose a model (try logistic regression, then XGBoost), leave the defaults, and click **▶ Try this model** to run walk-forward CV.
+   - **② Tune a setting:** pick a setting and click **▶ Tune it** to see the tuning sweep.
+   - **③ Test model:** click **▶ Test model** to score the model once on the locked 2024–2026 test set.
+5. **3 · Validation:** review calibration, feature importance, and the betting backtest.
+6. **4 · This Week:** sort by **Biggest gap**, tick **Only show games where the model and market disagree**, then pick a game under **Choose a game** to see why the model made its prediction.
+7. **5 · AI Analyst:** ask, for example, *"Why is the market better than our model?"*
+
 ## App pages
 
 | Page | What it does |
