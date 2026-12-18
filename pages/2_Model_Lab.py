@@ -44,13 +44,15 @@ NAMES = {"Logistic regression": "Simple formula", "Random forest": "Forest of tr
 st.sidebar.header("1 · Pick a model")
 model_type = st.sidebar.radio("Model", list(NAMES), captions=list(NAMES.values()), label_visibility="collapsed")
 
+# Values shown on the slider and tested by the tuning sweep (same list, so any best value can be selected)
+C_VALUES = [0.001, 0.003, 0.005, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0]
+
 st.sidebar.header("2 · Adjust its settings")
 more = {}
 if model_type == "Logistic regression":
-    logC = st.sidebar.slider("Simplicity: lower = simpler model", -3.0, 1.0, -2.3, 0.1, format="%.1f",
-                             help="This is log₁₀(C). Lower values force a simpler formula (more regularization).")
-    params = {"C": 10 ** logC}
-    st.sidebar.caption(f"C = {params['C']:.4f}")
+    params = {"C": st.sidebar.select_slider(
+        "Simplicity (C): lower = simpler model", options=C_VALUES, value=0.005,
+        help="Lower C forces a simpler formula (more regularization). 0.005 is the value our full tuning picked.")}
 elif model_type == "Random forest":
     params = {"max_depth": st.sidebar.slider("Tree depth: deeper = more complex", 2, 12, 4),
               "n_estimators": st.sidebar.slider("Number of trees", 50, 500, 200, 50)}
@@ -132,7 +134,7 @@ with tab1:
 
 # ---------------- Tab 2 ----------------
 SWEEPS = {
-    "Logistic regression": {"Simplicity (C)": ("C", list(np.round(np.logspace(-3, 1, 9), 5)))},
+    "Logistic regression": {"Simplicity (C)": ("C", C_VALUES)},
     "Random forest": {"Tree depth": ("max_depth", [2, 3, 4, 6, 8, 12]),
                       "Min games per leaf": ("min_samples_leaf", [1, 5, 10, 25, 50, 100])},
     "XGBoost": {"Tree depth": ("max_depth", [1, 2, 3, 4, 6]),
