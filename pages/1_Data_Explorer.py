@@ -70,7 +70,7 @@ with st.expander("📖 Where the data comes from and how stats are built"):
 - **Team stats** are averages of each team's **previous** games, weighted toward recent games, so a game never sees its own result.
 - **Elo rating** is an overall team-strength score that we calculate from every result since 1999.
 - **Matchup stats** are **home minus away**, so a positive number favors the home team.
-- **Injuries** come from the official NFL injury reports and depth charts (2009 onward). A *starter* is anyone listed first-string in the 3 weeks before the game; he counts as *out* if the final report lists him Out or Doubtful.
+- **Injuries** come from the official NFL injury reports and depth charts (2009 onward). A *starter* is anyone listed first-string in the 3 weeks before the game; he counts as *out* if the final report lists him Out or Doubtful. On the This Week page, these statuses are refreshed daily from the Sleeper API.
 - **Betting odds** are *not* a model input. We only use them to compare against.
 """
     )

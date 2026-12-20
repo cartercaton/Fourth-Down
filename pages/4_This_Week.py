@@ -2,11 +2,42 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from live_injuries import apply_live, fetch_sleeper_players, is_out
 from utils import american, contributions, load_bundle, load_csv, sidebar_footer
 
 st.set_page_config(page_title="This Week · Fourth Down", page_icon="🗓️", layout="wide")
 bundle = load_bundle()
 week = load_csv("week_predictions.csv", parse_dates=["gameday"])
+
+
+# ---------------------------------------------------------------- live injuries (Sleeper)
+@st.cache_data(show_spinner=False)
+def sleeper_players(day):
+    """Cached per calendar day: Sleeper asks that the player list be pulled at most once a day."""
+    return fetch_sleeper_players()
+
+
+starters = None
+try:
+    starters = load_csv("week_starters.csv")
+except FileNotFoundError:
+    pass
+st.sidebar.header("Injuries")
+use_live = st.sidebar.toggle("Live injury updates (Sleeper)", value=starters is not None,
+                             disabled=starters is None,
+                             help="Checks every starter's current status on Sleeper once a day and re-scores the games. "
+                                  "Off = the official Friday injury report the model was built from.")
+live_info, inj_status = None, None
+if use_live and starters is not None:
+    try:
+        with st.spinner("Checking live injury statuses…"):
+            players = sleeper_players(datetime.now(ZoneInfo("America/Chicago")).strftime("%Y-%m-%d"))
+            week, inj_status, live_info = apply_live(week, starters, players, bundle["model"], bundle["features"])
+    except Exception as e:  # Sleeper down or changed: fall back to the saved predictions
+        live_info = {"error": str(e)[:120]}
 
 # ---------------------------------------------------------------- plain-English helpers
 # How each feature reads when it favors a team ({t} = that team)
@@ -108,8 +139,43 @@ def prob_bar(label, away, home, p_home):
 </div>"""
 
 
+def injury_shift(g):
+    """How much live injury news moved this game, in plain words (empty if nothing changed)."""
+    if "model_prob_published" not in g or pd.isna(g.model_prob_published):
+        return ""
+    d = (g.model_prob - g.model_prob_published) * 100
+    if abs(d) < 0.5:
+        return ""
+    return f"{g.home_team if d > 0 else g.away_team} +{abs(d):.0f} pts"
+
+
+def injury_lines(g):
+    """Starters with a live status for this game, most serious first, as markdown bullets."""
+    if inj_status is None:
+        return []
+    order = {"Out": 0, "Doubtful": 1, "Questionable": 2, "IR": 3, "PUP": 3, "Sus": 3}
+    s = inj_status[(inj_status.game_id == g.game_id) & inj_status.status.isin(order)].copy()
+    s["rank"] = s.status.map(order)
+    s["counted"] = is_out(s)
+    lines = []
+    for _, r in s.sort_values(["rank", "team"]).iterrows():
+        tag = "**" + r.status + "**" if r.counted else r.status
+        note = " (counted)" if r.counted else ""
+        qb = " · starting QB" if r.is_qb else ""
+        lines.append(f"{r.team} {r.player_name} ({r.pos}{qb}): {tag}{note}")
+    return lines
+
+
 # ---------------------------------------------------------------- page
 st.title(f"🗓️ This Week: {int(week.season.iloc[0])} Week {int(week.week.iloc[0])}")
+if live_info and "error" not in live_info:
+    st.success(f"🩺 **Live injuries from Sleeper** (as of {live_info['as_of']}): **{live_info['counted_out']}** starters "
+               f"listed Out or Doubtful across this week's games. **{live_info['changed_games']}** game"
+               f"{'s' if live_info['changed_games'] != 1 else ''} changed from the published predictions.")
+elif live_info:
+    st.warning("Live injury update unavailable right now, so these predictions use the official Friday injury report.",
+               icon="🩺")
+
 st.info("**How to read it:** for each game, see who **🤖 our model** picks and who the **💵 betting odds** favor. "
         "**✅ Agree** = trust it. **🔎 Check the news** = they disagree a lot, so the odds probably know something "
         "(like an injury) that the model doesn't.", icon="💡")
@@ -187,6 +253,7 @@ for _, g in week.iterrows():
         "💵 Market favorite": f"{mf} ({max(g.market_prob, 1 - g.market_prob):.0%})",
         "Gap (pts)": gap_pts(g),
         "Verdict": f"{icon} {title}",
+        **({"🩺 Injury update": injury_shift(g) or "—"} if live_info and "error" not in live_info else {}),
         "_gap": gap, "_date": g.gameday, "_conf": abs(g.model_prob - 0.5), "_id": g.game_id,
     })
 glance = pd.DataFrame(rows)
@@ -214,6 +281,7 @@ for i, (_, g) in enumerate(w.iterrows()):
     pick = g.home_team if g.model_prob >= 0.5 else g.away_team
     fav = g.home_team if g.market_prob >= 0.5 else g.away_team
     pro, con = explain_game(g)
+    inj_lines, shift = injury_lines(g), injury_shift(g)
     kickoff = pd.to_datetime(g.gametime, format="%H:%M")
     with cols[i % 2]:
         with st.container(border=True):
@@ -237,6 +305,15 @@ for i, (_, g) in enumerate(w.iterrows()):
                 st.markdown(f"**Why the model likes {pick}:** no single factor stands out. It's close to a coin flip.")
             if con:
                 st.markdown(f"**Working against {pick}:**\n" + "\n".join(f"- {r}" for r in con))
+            if shift:
+                st.caption(f"🩺 Live injury news moved this game: {shift} since the published prediction "
+                           f"({g.home_team} {g.model_prob_published:.0%} → {g.model_prob:.0%}).")
+            if inj_lines:
+                with st.expander(f"🩺 Injury report: {len(inj_lines)} starter{'s' if len(inj_lines) != 1 else ''} listed"):
+                    st.markdown("\n".join(f"- {x}" for x in inj_lines))
+                    st.caption("Out and Doubtful count in the model, the same rule it was trained on (plus anyone "
+                               "moved to IR after this week's report ruled him out). Players already on IR are "
+                               "reflected in recent team form.")
 
 # ---------- deep dive ----------
 st.markdown("---")

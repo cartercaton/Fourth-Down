@@ -37,7 +37,7 @@ The app loads its data automatically, so you don't need to upload anything.
 | **1 · Data Explorer** | Browse ~4,800 games (2009–present), a data dictionary, home-field trends, feature-vs-outcome charts |
 | **2 · Model Lab** | Pick logistic regression / random forest / XGBoost, set hyperparameters, choose features and training window, run **walk-forward CV**, run a **tuning sweep**, and evaluate once on the locked test set |
 | **3 · Validation** | Training-window experiment, CV model selection, final test vs. the market, calibration, permutation importance, betting backtest |
-| **4 · This Week** | Current slate: model vs. market probability, edge flags, a per-game explanation, and a scorecard for last week's published picks |
+| **4 · This Week** | Current slate: model vs. market probability, edge flags, a per-game explanation, **live injury updates from Sleeper**, and a scorecard for last week's published picks |
 | **5 · Week by Week** | Pick any week from 2024 to now: the model's prediction vs. the betting odds vs. the final score, plus weekly accuracy |
 | **6 · AI Analyst** | OpenAI-powered chat that answers questions using the app's actual results |
 
@@ -45,6 +45,7 @@ The app loads its data automatically, so you don't need to upload anything.
 
 - **Data:** [nflverse](https://github.com/nflverse/nflverse-data) schedules, scores, closing moneylines, play-by-play (~1M plays, 2006–present), official injury reports and depth charts (2009–present).
 - **Features (22, all pre-game):** Elo difference; exponentially weighted recent offensive/defensive EPA per play, success rate, turnover margin, and point differential (home minus away); QB change; **injuries** (starting QB out for each team; offensive and defensive starters listed Out/Doubtful, home minus away); rest; division; dome; weather; neutral site; playoffs. All rolling stats are shifted so a game never sees its own result.
+- **Live injuries (This Week page):** once a day the app pulls each player's current injury status from the free [Sleeper API](https://docs.sleeper.com/) (matched by NFL ID, ESPN ID, or name + team), rebuilds the injury features for this week's starters, and re-scores the games with the saved model. It uses the same rule the model was trained on: starters listed Out or Doubtful. If Sleeper can't be reached, the page falls back to the official Friday report. A sidebar switch turns it off. Sleeper asks that its player list be pulled at most once a day and that use be non-commercial, so the app caches it per day.
 - **Validation:** walk-forward by season (folds 2019–2023). 2024–2026 is a locked test set.
 - **Training window:** chosen by experiment (2009 vs. 2011 vs. 2013 vs. 2016 start); 2009 won.
 - **Models tuned:** logistic regression (C), random forest (depth, leaf size, max features), XGBoost (learning rate, depth, rounds, min child weight, subsampling). Selection metric: **log loss**.
@@ -56,6 +57,7 @@ The app loads its data automatically, so you don't need to upload anything.
 Home.py                         # Streamlit entry point
 pages/                          # one file per app page
 utils.py                        # shared loaders, metrics, walk-forward CV, explanations
+live_injuries.py                # live injury statuses from the Sleeper API
 notebooks/Fourth_Down_ML_Workflow.ipynb   # full modeling workflow (Google Colab)
 models/fourth_down_model.joblib # trained production model + explainer
 data/                           # example data + results tables the app reads
