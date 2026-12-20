@@ -1,55 +1,55 @@
 model,feature,importance,rank
-Logistic regression,elo_diff,0.027543655629399193,1
-Logistic regression,diff_off_epa,0.0023108278670613434,4
-Logistic regression,diff_def_epa,0.0022201174849903306,6
-Logistic regression,diff_off_pass_epa,0.002259202134079713,5
-Logistic regression,diff_off_rush_epa,0.00031965559421952007,12
-Logistic regression,diff_off_success,0.008043280901659604,2
-Logistic regression,diff_def_success,0.0004439098229357119,11
-Logistic regression,diff_to_margin,-7.777882717990847e-05,15
-Logistic regression,diff_point_diff,0.00755755965709376,3
-Logistic regression,home_qb_change,0.001666138164508929,7
-Logistic regression,away_qb_change,0.001418812599062924,8
-Logistic regression,rest_diff,0.001418283081756666,9
-Logistic regression,div_game,0.00022338510018619085,13
-Logistic regression,dome,0.0008101109848947963,10
-Logistic regression,temp,7.54520846751372e-05,14
-Logistic regression,wind,-0.00010119895957046432,16
-Logistic regression,neutral,-0.001368480801848132,18
-Logistic regression,playoff,-0.00014518111535778976,17
-Random forest,elo_diff,0.022169554854828,1
-Random forest,diff_off_epa,0.006115491487325419,3
-Random forest,diff_def_epa,0.001494512725692143,6
-Random forest,diff_off_pass_epa,0.004039425256567847,5
-Random forest,diff_off_rush_epa,0.00023844232143402366,10
-Random forest,diff_off_success,0.005524061272648167,4
-Random forest,diff_def_success,0.00045832206166632194,8
-Random forest,diff_to_margin,0.0004235563696504019,9
-Random forest,diff_point_diff,0.013864882926215617,2
-Random forest,home_qb_change,0.0008068988979104908,7
-Random forest,away_qb_change,9.805309819110319e-05,12
-Random forest,rest_diff,0.00018126439872027112,11
-Random forest,div_game,-1.737779083071378e-05,16
-Random forest,dome,7.216048496739292e-05,14
-Random forest,temp,8.263146209752659e-05,13
-Random forest,wind,3.3997408191405176e-05,15
-Random forest,neutral,-9.999559299109229e-05,18
-Random forest,playoff,-2.7430803119904422e-05,17
-XGBoost,elo_diff,0.03761187493801117,1
-XGBoost,diff_off_epa,0.002828928828239441,4
-XGBoost,diff_def_epa,0.0009129017591476441,8
-XGBoost,diff_off_pass_epa,0.002367207407951355,5
-XGBoost,diff_off_rush_epa,0.00043384134769439695,9
-XGBoost,diff_off_success,0.00486968457698822,3
-XGBoost,diff_def_success,0.00018556714057922364,11
-XGBoost,diff_to_margin,0.0012443482875823975,7
-XGBoost,diff_point_diff,0.010263794660568237,2
-XGBoost,home_qb_change,0.0017409384250640868,6
-XGBoost,away_qb_change,0.00021417737007141114,10
-XGBoost,rest_diff,0.00010886788368225098,12
-XGBoost,div_game,2.4747848510742187e-05,14
-XGBoost,dome,5.651116371154785e-05,13
-XGBoost,temp,-2.1719932556152342e-05,17
-XGBoost,wind,1.1602044105529785e-05,15
-XGBoost,neutral,-0.0002664715051651001,18
+Logistic regression,elo_diff,0.029133253230993687,1
+Logistic regression,diff_off_epa,0.0024197765117463686,5
+Logistic regression,diff_def_epa,0.002452184539856267,4
+Logistic regression,diff_off_pass_epa,0.002210415009939598,6
+Logistic regression,diff_off_rush_epa,0.0005192925955090688,12
+Logistic regression,diff_off_success,0.008030164314139271,3
+Logistic regression,diff_def_success,0.0006241431662145358,11
+Logistic regression,diff_to_margin,-6.14218550130552e-05,14
+Logistic regression,diff_point_diff,0.008286658708988832,2
+Logistic regression,home_qb_change,0.001963020704908286,7
+Logistic regression,away_qb_change,0.0016457617369952937,8
+Logistic regression,rest_diff,0.0012869991891188205,9
+Logistic regression,div_game,-0.0001972457805511918,17
+Logistic regression,dome,0.00100210658816971,10
+Logistic regression,temp,0.00022154721442864677,13
+Logistic regression,wind,-0.00011396820653152839,15
+Logistic regression,neutral,-0.0009624779490613577,18
+Logistic regression,playoff,-0.00017327018970640374,16
+Random forest,elo_diff,0.02335422236952279,1
+Random forest,diff_off_epa,0.006279966809109827,3
+Random forest,diff_def_epa,0.0015709097987187503,6
+Random forest,diff_off_pass_epa,0.004108252178927718,5
+Random forest,diff_off_rush_epa,0.0004692834798433243,10
+Random forest,diff_off_success,0.005598760091700789,4
+Random forest,diff_def_success,0.0004990571953606305,9
+Random forest,diff_to_margin,0.0005725180298447152,8
+Random forest,diff_point_diff,0.01467620925839851,2
+Random forest,home_qb_change,0.0007548034566827733,7
+Random forest,away_qb_change,0.00012485287097210306,12
+Random forest,rest_diff,0.0001712810518916308,11
+Random forest,div_game,-4.163212718620857e-05,17
+Random forest,dome,0.00011181080802963873,14
+Random forest,temp,0.00011232544520334842,13
+Random forest,wind,7.325494634577434e-05,15
+Random forest,neutral,-6.562571666125505e-05,18
+Random forest,playoff,-3.127683684729932e-05,16
+XGBoost,elo_diff,0.039436709880828855,1
+XGBoost,diff_off_epa,0.002717486023902893,4
+XGBoost,diff_def_epa,0.0009607851505279541,8
+XGBoost,diff_off_pass_epa,0.0024122774600982668,5
+XGBoost,diff_off_rush_epa,0.0005953222513198853,9
+XGBoost,diff_off_success,0.005043196678161621,3
+XGBoost,diff_def_success,0.00023649334907531737,11
+XGBoost,diff_to_margin,0.001273384690284729,7
+XGBoost,diff_point_diff,0.011268669366836548,2
+XGBoost,home_qb_change,0.0018762707710266112,6
+XGBoost,away_qb_change,0.000237080454826355,10
+XGBoost,rest_diff,0.00019404292106628418,12
+XGBoost,div_game,-1.957714557647705e-05,17
+XGBoost,dome,7.962882518768311e-05,14
+XGBoost,temp,2.8729438781738283e-06,15
+XGBoost,wind,0.00013466179370880127,13
+XGBoost,neutral,-0.00023034512996673585,18
 XGBoost,playoff,0.0,16

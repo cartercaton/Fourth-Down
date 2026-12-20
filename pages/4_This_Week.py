@@ -117,7 +117,55 @@ with st.expander("📘 More on reading this page"):
 """
     )
 
+# ---------- last week's scorecard ----------
+try:
+    lw = load_csv("last_week_results.csv")
+    hist = load_csv("results_history.csv")
+except FileNotFoundError:
+    lw = None
+if lw is not None and len(lw):
+    n = len(lw)
+    mr, orr = int(lw.model_right.sum()), int(lw.odds_right.sum())
+    st.markdown(f"### 📋 How we did last week (Week {int(lw.week.iloc[0])})")
+    s1, s2, s3 = st.columns(3)
+    s1.metric("🤖 Model picks", f"{mr}–{n - mr}", f"{mr / n:.0%} right", delta_color="off")
+    s2.metric("💵 Betting odds picks", f"{orr}–{n - orr}", f"{orr / n:.0%} right", delta_color="off")
+    flagged = lw[lw.verdict == "Check the news"]
+    if len(flagged):
+        f_odds = int(flagged.odds_right.sum())
+        s3.metric("🔎 Flagged games: odds were right", f"{f_odds} of {len(flagged)}",
+                  "flag worked" if f_odds == len(flagged) else "mixed", delta_color="off")
+    split = lw[lw.model_pick != lw.odds_pick]
+    lines = []
+    for _, r in split.iterrows():
+        who = "the odds" if r.odds_right else "our model"
+        lines.append(f"**{r.away_team} @ {r.home_team}** ({int(r.away_score)}–{int(r.home_score)}): model picked {r.model_pick}, "
+                     f"odds picked {r.odds_pick}. **{r.winner} won, so {who} got it right.**"
+                     + (" This was a 🔎 *check the news* game." if r.verdict == "Check the news" else ""))
+    if lines:
+        st.markdown("The model and odds only picked differently in "
+                    f"**{len(split)} game{'s' if len(split) != 1 else ''}**:\n\n" + "\n".join(f"- {x}" for x in lines))
+    else:
+        st.markdown("The model and odds picked the same winner in every game.")
+    with st.expander("Every game from last week"):
+        tbl = pd.DataFrame({
+            "Game": lw.away_team + " @ " + lw.home_team,
+            "Final": lw.away_score.astype(int).astype(str) + "–" + lw.home_score.astype(int).astype(str),
+            "Winner": lw.winner,
+            "🤖 Model pick": lw.model_pick + " (" + (lw.model_pct * 100).round().astype(int).astype(str) + "%)",
+            "Model": lw.model_right.map({True: "✅", False: "❌"}),
+            "💵 Odds pick": lw.odds_pick + " (" + (lw.odds_pct * 100).round().astype(int).astype(str) + "%)",
+            "Odds": lw.odds_right.map({True: "✅", False: "❌"}),
+            "Verdict at the time": lw.verdict,
+        })
+        st.dataframe(tbl, hide_index=True, width="stretch")
+        if len(hist) > 1:
+            st.caption(f"Season tracker: model {int(hist.model_correct.sum())}/{int(hist.games.sum())}, "
+                       f"odds {int(hist.odds_correct.sum())}/{int(hist.games.sum())} across {len(hist)} graded weeks.")
+    st.markdown("---")
+
 # ---------- at a glance ----------
+st.markdown("### This week's games")
 rows = []
 for _, g in week.iterrows():
     mp = g.home_team if g.model_prob >= 0.5 else g.away_team
