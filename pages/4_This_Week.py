@@ -21,6 +21,8 @@ PHRASES = {
     "diff_def_success": "{t}'s defense wins more individual plays",
     "diff_to_margin": "{t} has been winning the turnover battle",
     "rest_diff": "{t} has extra days of rest",
+    "diff_off_starters_out": "{t} has fewer offensive starters injured",
+    "diff_def_starters_out": "{t} has fewer defensive starters injured",
 }
 
 
@@ -53,6 +55,11 @@ def explain_game(g):
         items.append((c["home_qb_change"] * sign, f"{home} is starting a different QB than last game"))
     if g.away_qb_change == 1:
         items.append((c["away_qb_change"] * sign, f"{away} is starting a different QB than last game"))
+    # Injured starting QBs (from the official injury report)
+    if g.get("home_qb_out", 0) == 1:
+        items.append((c["home_qb_out"] * sign, f"{home}'s starting QB is listed out"))
+    if g.get("away_qb_out", 0) == 1:
+        items.append((c["away_qb_out"] * sign, f"{away}'s starting QB is listed out"))
     # The model's built-in home-field edge
     if g.neutral == 0:
         items.append((home_edge * sign, f"{home} is playing at home"))
@@ -113,6 +120,7 @@ with st.expander("📘 More on reading this page"):
 - **Betting odds** are converted to win % with the sportsbook's built-in cut removed.
 - **Gap** = how far apart the model and odds are, in percentage points: under 5 = ✅ agree, 5–10 = ⚖️ mild disagreement, 10+ = 🔎 check the news.
 - In our 2024–26 backtest, betting on big gaps **lost money**, which is why the app doesn't call them picks.
+- **Injuries:** the model reads the official injury report (players listed Out or Doubtful). It can't see Sunday-morning scratches, so a big gap can still mean late news.
 - **Confidence:** 50–55% *toss-up*, 55–65% *slight favorite*, 65–75% *solid favorite*, 75%+ *heavy favorite*.
 """
     )
@@ -248,6 +256,9 @@ for _, r in contrib.iterrows():
     elif f in ("home_qb_change", "away_qb_change"):
         t = g.home_team if f.startswith("home") else g.away_team
         label = f"{t} {'has a new starting QB' if g[f] == 1 else 'has its usual starting QB'}"
+    elif f in ("home_qb_out", "away_qb_out"):
+        t = g.home_team if f.startswith("home") else g.away_team
+        label = f"{t} starting QB {'is listed out' if g[f] == 1 else 'is healthy'}"
     else:
         label = r.label
     named.append({"Factor": label, "Push": v, "Helps": team})

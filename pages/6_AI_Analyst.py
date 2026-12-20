@@ -50,6 +50,10 @@ def build_context():
         "Test-set results (incl. betting market benchmark):\n" + load_csv("model_report.csv").drop(columns=["brier"], errors="ignore").to_string(index=False),
         "Permutation importance:\n" + load_csv("permutation_importance.csv").to_string(index=False),
         "Edge backtest ($100 bets when model beats market by min_edge):\n" + load_csv("backtest.csv").to_string(index=False),
+        "Injury features test (same tuning with vs. without 4 injury-report features):\n"
+        + load_csv("injury_comparison.csv").round(4).to_string(index=False),
+        "Week-by-week replay accuracy, 2024 to now (share of games picked correctly):\n"
+        + load_csv("past_predictions.csv").groupby(["season"])[["model_right", "odds_right"]].mean().round(3).to_string(),
         "This week's slate (probabilities are for the HOME team):\n" + week[
             ["away_team", "home_team", "model_prob", "market_prob", "edge", "pick", "why"]].round(3).to_string(index=False),
     ]

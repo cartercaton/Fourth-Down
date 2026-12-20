@@ -17,6 +17,7 @@ FEATURE_GROUPS = {
                                      "diff_off_rush_epa", "diff_off_success", "diff_def_success",
                                      "diff_to_margin"],
     "Quarterback": ["home_qb_change", "away_qb_change"],
+    "Injuries": ["home_qb_out", "away_qb_out", "diff_off_starters_out", "diff_def_starters_out"],
     "Game context": ["rest_diff", "div_game", "dome", "temp", "wind", "neutral", "playoff"],
 }
 
@@ -39,6 +40,10 @@ DATA_DICTIONARY = {
     "wind": "Wind speed (mph); domes set to 0.",
     "neutral": "1 if played at a neutral site (e.g., international games, Super Bowl).",
     "playoff": "1 for playoff games.",
+    "home_qb_out": "1 if the home team's starting QB is listed Out or Doubtful on the final injury report.",
+    "away_qb_out": "1 if the away team's starting QB is listed Out or Doubtful on the final injury report.",
+    "diff_off_starters_out": "Home minus away number of other offensive starters listed Out or Doubtful.",
+    "diff_def_starters_out": "Home minus away number of defensive starters listed Out or Doubtful.",
 }
 
 
