@@ -25,7 +25,8 @@ steps = [
     ("2 · Build a model", "pages/2_Model_Lab.py", "Pick a model, tune it, test it."),
     ("3 · Check the results", "pages/3_Validation.py", "How good is it, really?"),
     ("4 · This week's games", "pages/4_This_Week.py", "Model vs. betting odds."),
-    ("5 · Ask the AI", "pages/5_AI_Analyst.py", "Questions in plain English."),
+    ("5 · Week by week", "pages/5_Week_by_Week.py", "Predicted vs. what happened."),
+    ("6 · Ask the AI", "pages/6_AI_Analyst.py", "Questions in plain English."),
 ]
 for col, (title, page, desc) in zip(st.columns(len(steps)), steps):
     with col:
@@ -38,8 +39,9 @@ st.markdown("### What we found")
 st.markdown(
     """
 1. **Team strength and recent offense matter most.** Weather and venue barely matter.
-2. **A simple model works best.** Complex models didn't predict any better, so we picked the easiest one to explain.
-3. **The betting odds are still better than our model,** because they include injuries and news. When the two disagree a lot, the app says **"check the news,"** not "bet."
+2. **Injury reports help.** Adding who's out (especially the starting QB) raised accuracy from 65.3% to 66.8%.
+3. **A simple model works best.** Complex models didn't predict any better, so we picked the easiest one to explain.
+4. **The betting odds are still better than our model,** because they also see late scratches and news. When the two disagree a lot, the app says **"check the news,"** not "bet."
 """
 )
 st.caption("Fourth Down is an educational analysis tool, not betting advice.")

@@ -1,5 +1,5 @@
 model,cv_log_loss,cv_std,best_params
-Logistic regression,0.6379610142835549,0.015173354891231948,{'logisticregression__C': np.float64(0.004641588833612777)}
-Random forest,0.6393380039945356,0.013854142375125536,"{'min_samples_leaf': 10, 'max_features': 'sqrt', 'max_depth': 4}"
-XGBoost,0.6402312636375427,0.014964848072913746,"{'subsample': 0.85, 'n_estimators': 200, 'min_child_weight': 5, 'max_depth': 2, 'learning_rate': 0.02, 'colsample_bytree': 0.5}"
-Elo-only baseline,0.6438703670358555,0.011100998926692337,—
+Logistic regression,0.6371632835445183,0.016125386084073046,{'logisticregression__C': np.float64(0.004641588833612777)}
+Random forest,0.6387541883311133,0.015298186314430624,"{'min_samples_leaf': 100, 'max_features': 0.3, 'max_depth': 5}"
+XGBoost,0.6389494657516479,0.01594272877974174,"{'subsample': 1.0, 'n_estimators': 400, 'min_child_weight': 20, 'max_depth': 2, 'learning_rate': 0.01, 'colsample_bytree': 0.5}"
+Elo-only baseline,0.6438254168584054,0.01101496089969388,—
