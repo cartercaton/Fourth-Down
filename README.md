@@ -78,6 +78,7 @@ For the AI Analyst, copy `.streamlit/secrets.toml.example` to `.streamlit/secret
 
 ## Updating the data each week
 
+0. **Grade last week first:** from the repo root, run `python scripts/grade_last_week.py`. It scores the slate the app published against the final results and fills the "How we did last week" section on the This Week page. Run it *before* replacing `data/week_predictions.csv`.
 1. Open `notebooks/Fourth_Down_ML_Workflow.ipynb` in Google Colab and choose **Runtime → Run all** (about 3 minutes; it downloads the latest nflverse data).
 2. Download the generated `models/` and `data/` folders (see the last cell) and replace them in the repo.
 3. Commit and push. Streamlit Cloud redeploys automatically.
